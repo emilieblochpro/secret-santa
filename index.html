@@ -1,28 +1,226 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nouveau Secret Santa — liens individuels</title>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Santa 🎄</title>
 <style>
-body{margin:0;background:#f4f1e8;color:#20342b;font:16px system-ui,sans-serif}
-main{max-width:700px;margin:30px auto;padding:16px}.box{background:#fff;border-radius:20px;padding:24px;box-shadow:0 8px 30px #1a302010}
-header{background:#173f32;color:#fff;text-align:center;padding:25px;border-radius:16px;margin-bottom:16px}
-h1{color:#e4bd67;margin:0}p{line-height:1.5}.muted{color:#66736c;font-size:14px}
-.row{border:1px solid #dce4de;border-radius:12px;padding:12px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-button{border:0;border-radius:10px;padding:10px 14px;background:#173f32;color:white;font-weight:700;cursor:pointer}
-.secret{background:#173f32;color:white;text-align:center;padding:28px;border-radius:16px;margin-top:18px}.secret h2{color:#e4bd67;font-size:30px}
-[hidden]{display:none!important}footer{text-align:center;color:#718078;font-size:12px;margin:18px}
-</style></head><body><main>
-<header><h1>🎄 NOUVEAU SECRET SANTA 🎁</h1><p>Un nouveau mélange a été effectué pour les 7 participants.</p></header>
-<section class="box" id="admin"><h2>Liens personnels</h2>
-<p class="muted">Envoie à chaque personne uniquement le lien portant son prénom. Ne partage pas la liste complète dans le groupe.</p>
-<div id="list"></div><p class="muted">Important : cette version crée des liens privés à transmettre individuellement, mais le tirage est contenu dans les liens. Pour une confidentialité garantie même vis-à-vis de l'organisateur, il faut une application avec serveur et comptes ou codes individuels.</p>
-</section>
-<section class="box" id="reveal" hidden><h2>Ton Secret Santa 🤫</h2><p id="hello"></p>
-<div class="secret"><p>Tu dois offrir un cadeau à…</p><h2 id="who"></h2><p>Chut… garde le secret !</p></div></section>
-<footer>Joyeux Secret Santa ✨</footer></main>
+  body { margin:0; background:#f4f1e8; color:#20342b; font:16px system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  main { max-width:700px; margin:30px auto; padding:16px; }
+  header { background:#173f32; color:#fff; text-align:center; padding:25px; border-radius:16px; margin-bottom:16px; }
+  h1 { color:#e4bd67; margin:0; }
+  section { background:#fff; border-radius:20px; padding:24px; box-shadow:0 8px 30px #1a302010; }
+  input { width:100%; padding:12px; margin-bottom:8px; font-size:16px; border:1px solid #dce4de; border-radius:10px; }
+  button, a.btn { display:block; width:100%; padding:12px; margin-top:8px; font-size:16px; font-weight:700; border:0; border-radius:10px; cursor:pointer; text-align:center; text-decoration:none; color:#fff; background:#173f32; }
+  a.whatsapp { background:#15803d; }
+  button.secondaire { background:#66736c; }
+  .carte { border:1px solid #dce4de; border-radius:12px; padding:12px; margin:10px 0; }
+  #resultat { background:#173f32; color:#fff; text-align:center; padding:28px; border-radius:16px; margin-top:18px; }
+  .destinataire { font-size:30px; font-weight:800; color:#e4bd67; overflow-wrap:anywhere; }
+  .info { font-size:14px; color:#66736c; }
+  .erreur { color:#b91c1c; font-weight:600; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>🎄 NOUVEAU SECRET SANTA 🎁</h1></header>
+
+  <section id="organisation" hidden>
+    <p>Les participants :</p>
+    <div id="noms"></div>
+    <button class="secondaire" id="ajouter" type="button">+ Ajouter une personne</button>
+    <button id="tirer" type="button">🎁 Faire le tirage</button>
+    <p class="erreur" id="erreur" role="alert"></p>
+    <div id="liens"></div>
+  </section>
+
+  <section id="revelation" hidden>
+    <p id="bonjour" style="text-align:center"></p>
+    <button id="reveler" type="button">Découvrir mon destinataire</button>
+    <div id="resultat" hidden>
+      <p>Tu dois offrir un cadeau à…</p>
+      <p class="destinataire" id="destinataire"></p>
+      <p>Chut… garde le secret !</p>
+    </div>
+  </section>
+</main>
+
 <script>
-const data = [{"name": "Emilie", "token": "eyJnaXZlciI6IkVtaWxpZSIsInJlY2VpdmVyIjoiVG9tIn0"}, {"name": "Kilian", "token": "eyJnaXZlciI6IktpbGlhbiIsInJlY2VpdmVyIjoiUGFzY2FsIn0"}, {"name": "Tom", "token": "eyJnaXZlciI6IlRvbSIsInJlY2VpdmVyIjoiTWFtYW4ifQ"}, {"name": "Ben", "token": "eyJnaXZlciI6IkJlbiIsInJlY2VpdmVyIjoiS2lsaWFuIn0"}, {"name": "Alessandra", "token": "eyJnaXZlciI6IkFsZXNzYW5kcmEiLCJyZWNlaXZlciI6IkJlbiJ9"}, {"name": "Maman", "token": "eyJnaXZlciI6Ik1hbWFuIiwicmVjZWl2ZXIiOiJFbWlsaWUifQ"}, {"name": "Pascal", "token": "eyJnaXZlciI6IlBhc2NhbCIsInJlY2VpdmVyIjoiQWxlc3NhbmRyYSJ9"}];
-function copy(text,btn){navigator.clipboard.writeText(text).then(()=>{btn.textContent='Copié ✓';setTimeout(()=>btn.textContent='Copier le lien',1300)}).catch(()=>prompt('Copie ce lien :',text))}
-const base=location.href.split('#')[0], token=location.hash.slice(1);
-if(token){try{const s=token.replace(/-/g,'+').replace(/_/g,'/');const padded=s+'='.repeat((4-s.length%4)%4);const d=JSON.parse(decodeURIComponent(escape(atob(padded))));document.getElementById('admin').hidden=true;document.getElementById('reveal').hidden=false;document.getElementById('hello').textContent='Bonjour '+d.giver+' !';document.getElementById('who').textContent=d.receiver;}catch(e){document.getElementById('hello').textContent='Lien invalide.'}}
-else{const list=document.getElementById('list');data.forEach(x=>{const r=document.createElement('div');r.className='row';const n=document.createElement('strong');n.textContent=x.name;const b=document.createElement('button');b.textContent='Copier le lien';b.onclick=()=>copy(base+'#'+x.token,b);r.append(n,b);list.append(r)})}
-</script></body></html>
+const PARTICIPANTS = ["Emilie", "Kilian", "Tom", "Ben", "Alessandra", "Maman", "Pascal"];
+const CLE = "secretSantaNoms"; 
+const CLE_TIRAGE = "secretSantaTirage"; // tirage en cours, sur cet appareil
+
+const $ = id => document.getElementById(id);
+
+function encoder(objet) {
+  const octets = new TextEncoder().encode(JSON.stringify(objet));
+  return btoa(String.fromCharCode(...octets)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decoder(texte) {
+  const binaire = atob(texte.replace(/-/g, "+").replace(/_/g, "/"));
+  const octets = Uint8Array.from(binaire, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(octets));
+}
+
+// Entier aléatoire entre 0 et max - 1
+function hasard(max) {
+  const limite = Math.floor(2 ** 32 / max) * max;
+  const t = new Uint32Array(1);
+  do { crypto.getRandomValues(t); } while (t[0] >= limite);
+  return t[0] % max;
+}
+
+// Mélange jusqu'à ce que personne ne tombe sur soi-même
+function tirage(noms) {
+  let destinataires;
+  do {
+    destinataires = [...noms];
+    for (let i = destinataires.length - 1; i > 0; i--) {
+      const j = hasard(i + 1);
+      [destinataires[i], destinataires[j]] = [destinataires[j], destinataires[i]];
+    }
+  } while (destinataires.some((d, i) => d === noms[i]));
+  return destinataires;
+}
+
+function ajouterChamp(valeur = "") {
+  const champ = document.createElement("input");
+  champ.value = valeur;
+  champ.placeholder = "Prénom";
+  champ.setAttribute("aria-label", "Prénom du participant");
+  champ.addEventListener("input", () => {
+    oublierTirage(); // les liens affichés ne correspondent plus
+    sauvegarder();
+  });
+  $("noms").appendChild(champ);
+}
+
+const lireNoms = () => [...$("noms").children].map(c => c.value.trim()).filter(Boolean);
+
+function sauvegarder() {
+  try { localStorage.setItem(CLE, JSON.stringify(lireNoms())); } catch (e) {}
+}
+
+function oublierTirage() {
+  $("liens").replaceChildren();
+  $("tirer").textContent = "🎁 Faire le tirage";
+  try { localStorage.removeItem(CLE_TIRAGE); } catch (e) {}
+}
+
+function nouveauTirage() {
+  const noms = lireNoms();
+  $("erreur").textContent = "";
+
+  if (noms.length < 3) {
+    $("erreur").textContent = "Il faut au moins 3 participants.";
+    return;
+  }
+  if (new Set(noms.map(n => n.toLowerCase())).size !== noms.length) {
+    $("erreur").textContent = "Deux personnes ont le même prénom : ajoute une initiale.";
+    return;
+  }
+
+  if ($("liens").children.length &&
+      !confirm("Remélanger ? Il faudra renvoyer un nouveau lien à tout le monde.")) return;
+
+  sauvegarder();
+  const destinataires = tirage(noms);
+  const numero = String(1000 + hasard(9000));
+  const actuel = { noms, destinataires, numero };
+  try { localStorage.setItem(CLE_TIRAGE, JSON.stringify(actuel)); } catch (e) {}
+  afficherLiens(actuel);
+}
+
+function afficherLiens({ noms, destinataires, numero }) {
+  $("liens").replaceChildren();
+  const base = location.href.split("#")[0];
+
+  const titre = document.createElement("p");
+  titre.innerHTML = "<strong>Tirage n° " + numero + "</strong><br><span class='info'>Envoie à chacun son lien, sans ouvrir ceux des autres.</span>";
+  $("liens").appendChild(titre);
+
+  noms.forEach((nom, i) => {
+    const lien = base + "#" + encoder({ p: nom, d: destinataires[i], n: numero });
+    const message = `🎄 Salut ${nom} ! Voici ton lien Secret Santa (tirage n° ${numero}). Ne le transfère pas 🤫\n${lien}`;
+
+    const carte = document.createElement("div");
+    carte.className = "carte";
+    const etiquette = document.createElement("strong");
+    etiquette.textContent = nom;
+
+    const whatsapp = document.createElement("a");
+    whatsapp.className = "btn whatsapp";
+    whatsapp.href = "https://wa.me/?text=" + encodeURIComponent(message);
+    whatsapp.target = "_blank";
+    whatsapp.rel = "noopener";
+    whatsapp.textContent = "Envoyer sur WhatsApp";
+
+    const copier = document.createElement("button");
+    copier.type = "button";
+    copier.className = "secondaire";
+    copier.textContent = "Copier le lien";
+    copier.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(lien);
+        copier.textContent = "Lien copié ✅";
+      } catch (e) {
+        prompt("Copie ce lien :", lien);
+      }
+    };
+
+    carte.append(etiquette, whatsapp, copier);
+    $("liens").appendChild(carte);
+  });
+
+  $("tirer").textContent = "🔀 Remélanger le tirage";
+}
+
+function demarrer() {
+  const donnees = location.hash.slice(1);
+
+  if (donnees) {
+    $("revelation").hidden = false;
+    try {
+      const { p, d, n } = decoder(donnees);
+      if (!p || !d) throw new Error();
+      $("bonjour").textContent = `Salut ${p} ! (tirage n° ${n})`;
+      $("reveler").onclick = () => {
+        $("destinataire").textContent = d;
+        $("resultat").hidden = false;
+        $("reveler").hidden = true;
+      };
+    } catch (e) {
+      $("bonjour").textContent = "Ce lien est incomplet ou invalide. Demande à l'organisateur de le renvoyer.";
+      $("reveler").hidden = true;
+    }
+    return;
+  }
+
+  $("organisation").hidden = false;
+  let noms = PARTICIPANTS;
+  try {
+    const memoire = JSON.parse(localStorage.getItem(CLE));
+    if (Array.isArray(memoire) && memoire.length) noms = memoire;
+  } catch (e) {}
+  noms.forEach(ajouterChamp);
+
+  $("ajouter").onclick = () => ajouterChamp();
+  $("tirer").onclick = nouveauTirage;
+  try {
+    const ancien = JSON.parse(localStorage.getItem(CLE_TIRAGE));
+    if (ancien) afficherLiens(ancien);
+  } catch (e) {}
+
+  if (location.protocol === "file:") {
+    $("erreur").textContent = "Mets d'abord la page en ligne (GitHub Pages), sinon les liens ne marcheront pas chez les autres.";
+  }
+}
+
+window.addEventListener("hashchange", () => location.reload());
+demarrer();
+</script>
+</body>
+</html>
